@@ -1,0 +1,4 @@
+# Only these files can enter the image.
+*
+!package.json
+!server.js

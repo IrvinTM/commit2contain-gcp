@@ -3,7 +3,8 @@
 DevSecOps demo on GCP: commit → scan → sign → deploy → detect → contain.
 
 ## Stack
-- App and responder: Python 3.13, distroless non-root images
+- App: Node.js 26, no npm dependencies. Responder: Python 3.13.
+  Both use distroless non-root images.
 - Infra: Terraform, Google provider
 - CI: Cloud Build. Runtime: Cloud Run. Region: us-central1
 - Detection: Google SecOps (YARA-L 2.0) and SOAR
