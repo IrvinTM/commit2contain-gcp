@@ -1,0 +1,16 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*key*.json
+*.pem
+
+# Terraform
+*.tfvars
+*.tfvars.json
+*.tfstate*
+.terraform/
+
+# Python
+__pycache__/
+.venv/
