@@ -1,1 +1,7 @@
-# TODO: sample values, no real project or billing IDs
+# Copy to terraform.tfvars, which Git ignores, and fill in your values.
+project_id          = "your-project-id"
+region              = "us-central1"
+allow_public_access = false
+
+# Set this after connecting GitHub in the Cloud Build console (2nd gen).
+# github_repository = "projects/your-project-id/locations/us-central1/connections/your-connection/repositories/your-repository"
