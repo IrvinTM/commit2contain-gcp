@@ -1,7 +1,23 @@
-# Runs on every push to main: test -> build -> push -> deploy.
+# Runs on every push to main: scan code -> test -> build -> scan image -> push -> deploy.
 # Steps run in order. If one fails, the build stops and nothing after it runs.
-# TODO: add the security gates (secrets, code, Terraform and container scans).
 steps:
+  # Gate 1: secrets in any file
+  - id: scan-secrets
+    name: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    args: [dir, ., --redact, --no-banner]
+
+  # Gate 2: insecure code. --error makes the step fail when something is found
+  - id: scan-code
+    name: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+    entrypoint: semgrep
+    args: [scan, --config, p/default, --config, p/nodejsscan, --error, --metrics=off, --no-git-ignore, .]
+
+  # Gate 3: insecure settings in Terraform and the Dockerfile
+  - id: scan-config
+    name: bridgecrew/checkov:3.4.16@sha256:6188757e379c3e9874afb7ad9c33be7a7035c9cee8a98018b5350c26721fa296
+    entrypoint: checkov
+    args: [--directory, ., --framework, terraform, dockerfile, --quiet, --compact]
+
   # Same image as the app's Dockerfile, so tests use the production Node.js
   - id: test
     name: gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
@@ -11,6 +27,12 @@ steps:
   - id: build
     name: gcr.io/cloud-builders/docker@sha256:0141d23845dcca94e67dad1edc3dab4feed7f880e55d10e5acf93545c5889fb0
     args: [build, --tag, $_IMAGE, app]
+
+  # Gate 4: known vulnerabilities in the image, before it leaves the build.
+  # Only blocks on serious ones that already have a fix
+  - id: scan-image
+    name: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    args: [image, --scanners, vuln, --severity, "HIGH,CRITICAL", --ignore-unfixed, --exit-code, "1", --no-progress, $_IMAGE]
 
   # Saves the digest of the pushed image for the deploy step
   - id: push
@@ -42,4 +64,4 @@ options:
   dynamicSubstitutions: true  # lets _IMAGE use other variables
   logging: CLOUD_LOGGING_ONLY  # required with our own service account
 
-timeout: 900s
+timeout: 1200s

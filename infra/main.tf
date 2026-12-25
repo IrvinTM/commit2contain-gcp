@@ -31,6 +31,7 @@ resource "google_project_service" "apis" {
 
 # --- Image registry ---
 resource "google_artifact_registry_repository" "images" {
+  # checkov:skip=CKV_GCP_84: Google-managed encryption is enough for demo images
   repository_id = "commit2contain"
   description   = "Images built by the commit2contain pipeline"
   location      = var.region
