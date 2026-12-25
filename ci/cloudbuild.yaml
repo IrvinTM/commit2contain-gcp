@@ -1,1 +1,45 @@
-# TODO: Gitleaks, Semgrep, Checkov, Trivy, SLSA provenance, Cloud Run deploy
+# Runs on every push to main: test -> build -> push -> deploy.
+# Steps run in order. If one fails, the build stops and nothing after it runs.
+# TODO: add the security gates (secrets, code, Terraform and container scans).
+steps:
+  # Same image as the app's Dockerfile, so tests use the production Node.js
+  - id: test
+    name: gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
+    dir: app
+    args: [--test]
+
+  - id: build
+    name: gcr.io/cloud-builders/docker@sha256:0141d23845dcca94e67dad1edc3dab4feed7f880e55d10e5acf93545c5889fb0
+    args: [build, --tag, $_IMAGE, app]
+
+  # Saves the digest of the pushed image for the deploy step
+  - id: push
+    name: gcr.io/cloud-builders/docker@sha256:0141d23845dcca94e67dad1edc3dab4feed7f880e55d10e5acf93545c5889fb0
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        docker push "$_IMAGE"
+        docker inspect --format '{{index .RepoDigests 0}}' "$_IMAGE" > /workspace/image.txt
+        cat /workspace/image.txt
+
+  # Only changes the image. Terraform owns the other settings
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:550.0.0-slim@sha256:1fb5c5859674c0ed13d552d229201b488acc37b4064061d6c55ea001c6978cf4
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        image="$(cat /workspace/image.txt)"
+        gcloud run services update "$_SERVICE" --region "$_REGION" --image "$$image" --quiet
+
+# _REGION, _REPOSITORY and _SERVICE come from the trigger in infra/main.tf
+substitutions:
+  # The build ID keeps tags unique, so a commit can be built again
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}-${BUILD_ID}
+
+options:
+  dynamicSubstitutions: true  # lets _IMAGE use other variables
+  logging: CLOUD_LOGGING_ONLY  # required with our own service account
+
+timeout: 900s
