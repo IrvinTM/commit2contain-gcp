@@ -9,3 +9,6 @@ allow_public_access = false
 # Email alert when this project's monthly cost gets close to the budget.
 # billing_account_id = "000000-000000-000000"
 # monthly_budget     = 50
+
+# Lets SecOps read the exported logs. The SecOps feed page shows this email.
+# secops_service_account = "secops-feed@example.iam.gserviceaccount.com"

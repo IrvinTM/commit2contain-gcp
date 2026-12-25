@@ -33,8 +33,10 @@ resource "google_project_service" "apis" {
     "cloudresourcemanager.googleapis.com",
     "containeranalysis.googleapis.com", # Stores the image signatures
     "iam.googleapis.com",
+    "pubsub.googleapis.com",
     "run.googleapis.com",
     "secretmanager.googleapis.com", # Holds the GitHub connection token
+    "storage.googleapis.com",
   ])
 
   service            = each.value

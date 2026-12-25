@@ -1,1 +1,17 @@
-# TODO: scoped Cloud Logging export filter
+-- Which logs go to SecOps. Used by the log sink in infra/logs.tf.
+(
+  -- Someone changed Cloud Run, Binary Authorization or permissions
+  logName:"cloudaudit.googleapis.com%2Factivity"
+  AND protoPayload.serviceName=(
+    "run.googleapis.com"
+    OR "binaryauthorization.googleapis.com"
+    OR "iam.googleapis.com"
+    OR "cloudresourcemanager.googleapis.com"
+  )
+)
+OR
+(
+  -- Cloud Run's own events, such as refused images and breakglass deploys
+  logName:"cloudaudit.googleapis.com%2Fsystem_event"
+  AND resource.type="cloud_run_revision"
+)

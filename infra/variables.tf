@@ -47,3 +47,14 @@ variable "monthly_budget" {
     error_message = "Use a whole number of 1 or more."
   }
 }
+
+variable "secops_service_account" {
+  description = "Email of the service account shown by the SecOps feed. Leave null until you create the feed."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.secops_service_account == null || can(regex("^[^@: ]+@[^@: ]+\\.gserviceaccount\\.com$", var.secops_service_account))
+    error_message = "Use only the email, ending in .gserviceaccount.com."
+  }
+}
