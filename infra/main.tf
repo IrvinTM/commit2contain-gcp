@@ -18,8 +18,11 @@ provider "google" {
 resource "google_project_service" "apis" {
   for_each = toset([
     "artifactregistry.googleapis.com",
+    "binaryauthorization.googleapis.com",
     "cloudbuild.googleapis.com",
+    "cloudkms.googleapis.com",
     "cloudresourcemanager.googleapis.com",
+    "containeranalysis.googleapis.com", # Stores the image signatures
     "iam.googleapis.com",
     "run.googleapis.com",
     "secretmanager.googleapis.com", # Holds the GitHub connection token
@@ -41,7 +44,7 @@ resource "google_artifact_registry_repository" "images" {
   docker_config {
     immutable_tags = true
   }
-# we use an external one 
+  # we use an external one 
   vulnerability_scanning_config {
     enablement_config = "DISABLED"
   }
@@ -103,7 +106,7 @@ resource "google_cloud_run_v2_service" "app" {
           cpu    = "1"
           memory = "256Mi"
         }
-        cpu_idle = true 
+        cpu_idle = true
       }
     }
   }
@@ -167,6 +170,92 @@ resource "google_project_iam_member" "build_logs" {
   member  = google_service_account.build.member
 }
 
+# --- Image signing ---
+# The private key never leaves KMS. The pipeline can only ask KMS to sign.
+resource "google_kms_key_ring" "signing" {
+  name     = "commit2contain"
+  location = var.region
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_kms_crypto_key" "signing" {
+  # checkov:skip=CKV_GCP_82: The demo must be removable with terraform destroy
+  name     = "image-signing"
+  key_ring = google_kms_key_ring.signing.id
+  purpose  = "ASYMMETRIC_SIGN"
+
+  version_template {
+    algorithm        = "EC_SIGN_P256_SHA256"
+    protection_level = "SOFTWARE"
+  }
+}
+
+data "google_kms_crypto_key_version" "signing" {
+  crypto_key = google_kms_crypto_key.signing.id
+}
+
+# Signatures (attestations) are stored under this note
+resource "google_container_analysis_note" "signing" {
+  name = "pipeline-gates"
+
+  attestation_authority {
+    hint {
+      human_readable_name = "Passed all commit2contain pipeline gates"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# Holds the public key, which is used to verify the signatures
+resource "google_binary_authorization_attestor" "pipeline" {
+  name = "pipeline-gates"
+
+  attestation_authority_note {
+    note_reference = google_container_analysis_note.signing.name
+
+    public_keys {
+      id = data.google_kms_crypto_key_version.signing.id
+      pkix_public_key {
+        public_key_pem      = data.google_kms_crypto_key_version.signing.public_key[0].pem
+        signature_algorithm = data.google_kms_crypto_key_version.signing.public_key[0].algorithm
+      }
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# Sign, with this key only
+resource "google_kms_crypto_key_iam_member" "build_sign" {
+  crypto_key_id = google_kms_crypto_key.signing.id
+  role          = "roles/cloudkms.signerVerifier"
+  member        = google_service_account.build.member
+}
+
+# Read this attestor
+resource "google_binary_authorization_attestor_iam_member" "build_view" {
+  attestor = google_binary_authorization_attestor.pipeline.name
+  role     = "roles/binaryauthorization.attestorsViewer"
+  member   = google_service_account.build.member
+}
+
+# Attach signatures to this note
+resource "google_container_analysis_note_iam_member" "build_attach" {
+  note   = google_container_analysis_note.signing.name
+  role   = "roles/containeranalysis.notes.attacher"
+  member = google_service_account.build.member
+}
+
+# Save signatures. Google requires this role on the whole project
+resource "google_project_iam_member" "build_attestations" {
+  project = var.project_id
+  role    = "roles/containeranalysis.occurrences.editor"
+  member  = google_service_account.build.member
+}
+
+# --- Pipeline trigger ---
 # Runs the pipeline on every push to main. Pull requests don't trigger it,
 # because this identity can deploy.
 resource "google_cloudbuild_trigger" "main" {
@@ -186,14 +275,20 @@ resource "google_cloudbuild_trigger" "main" {
   }
 
   substitutions = {
-    _REGION     = var.region
-    _REPOSITORY = google_artifact_registry_repository.images.repository_id
-    _SERVICE    = google_cloud_run_v2_service.app.name
+    _REGION      = var.region
+    _REPOSITORY  = google_artifact_registry_repository.images.repository_id
+    _SERVICE     = google_cloud_run_v2_service.app.name
+    _ATTESTOR    = "projects/${var.project_id}/attestors/${google_binary_authorization_attestor.pipeline.name}"
+    _SIGNING_KEY = data.google_kms_crypto_key_version.signing.name
   }
 
   depends_on = [
     google_artifact_registry_repository_iam_member.build_push,
+    google_binary_authorization_attestor_iam_member.build_view,
     google_cloud_run_v2_service_iam_member.build_deploy,
+    google_container_analysis_note_iam_member.build_attach,
+    google_kms_crypto_key_iam_member.build_sign,
+    google_project_iam_member.build_attestations,
     google_project_iam_member.build_logs,
     google_service_account_iam_member.build_act_as_app,
   ]
