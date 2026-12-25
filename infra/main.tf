@@ -69,6 +69,11 @@ resource "google_artifact_registry_repository" "images" {
 }
 
 # --- Cloud Run ---
+locals {
+  # Google's hello page. Runs until the pipeline deploys the real app
+  placeholder_image = "us-docker.pkg.dev/cloudrun/container/hello@sha256:45f624e3d74a837045cf4494e261de2ba0e0f82049144a77852eaaeda9fce323"
+}
+
 # Identity of the running app. It has no roles because the app calls no APIs.
 resource "google_service_account" "app" {
   account_id   = "demo-api-runtime"
@@ -83,6 +88,11 @@ resource "google_cloud_run_v2_service" "app" {
   ingress             = "INGRESS_TRAFFIC_ALL"
   deletion_protection = false # we want to allow to destroy with TR
 
+  # Check every deploy against the policy in the image signing section
+  binary_authorization {
+    use_default = true
+  }
+
   template {
     service_account = google_service_account.app.email
     timeout         = "30s"
@@ -94,8 +104,7 @@ resource "google_cloud_run_v2_service" "app" {
     }
 
     containers {
-      # Placeholder image
-      image = "us-docker.pkg.dev/cloudrun/container/hello@sha256:45f624e3d74a837045cf4494e261de2ba0e0f82049144a77852eaaeda9fce323"
+      image = local.placeholder_image
 
       ports {
         container_port = 8080
@@ -225,6 +234,22 @@ resource "google_binary_authorization_attestor" "pipeline" {
   }
 
   depends_on = [google_project_service.apis]
+}
+
+# The rule: only images signed by our pipeline can be deployed
+resource "google_binary_authorization_policy" "signed_only" {
+  description = "Only allow images signed by the commit2contain pipeline"
+
+  default_admission_rule {
+    evaluation_mode         = "REQUIRE_ATTESTATION"
+    enforcement_mode        = "ENFORCED_BLOCK_AND_AUDIT_LOG"
+    require_attestations_by = [google_binary_authorization_attestor.pipeline.name]
+  }
+
+  # Only exception: this exact image, so a new project can start
+  admission_whitelist_patterns {
+    name_pattern = local.placeholder_image
+  }
 }
 
 # Sign, with this key only
