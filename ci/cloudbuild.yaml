@@ -1,4 +1,4 @@
-# Runs on every push to main: scan code -> test -> build -> scan image -> push -> deploy.
+# Runs on every push to main: scan code -> test -> build -> scan image -> push -> sign -> deploy.
 # Steps run in order. If one fails, the build stops and nothing after it runs.
 steps:
   # Gate 1: secrets in any file
@@ -34,7 +34,7 @@ steps:
     name: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     args: [image, --scanners, vuln, --severity, "HIGH,CRITICAL", --ignore-unfixed, --exit-code, "1", --no-progress, $_IMAGE]
 
-  # Saves the digest of the pushed image for the deploy step
+  # Saves the digest of the pushed image for the next steps
   - id: push
     name: gcr.io/cloud-builders/docker@sha256:0141d23845dcca94e67dad1edc3dab4feed7f880e55d10e5acf93545c5889fb0
     entrypoint: bash
@@ -44,6 +44,16 @@ steps:
         docker push "$_IMAGE"
         docker inspect --format '{{index .RepoDigests 0}}' "$_IMAGE" > /workspace/image.txt
         cat /workspace/image.txt
+
+  # Signs the digest with our KMS key: "this image passed every gate"
+  - id: sign
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:550.0.0-slim@sha256:1fb5c5859674c0ed13d552d229201b488acc37b4064061d6c55ea001c6978cf4
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        image="$(cat /workspace/image.txt)"
+        gcloud beta container binauthz attestations sign-and-create --artifact-url "$$image" --attestor "$_ATTESTOR" --keyversion "$_SIGNING_KEY"
 
   # Only changes the image. Terraform owns the other settings
   - id: deploy
@@ -55,7 +65,7 @@ steps:
         image="$(cat /workspace/image.txt)"
         gcloud run services update "$_SERVICE" --region "$_REGION" --image "$$image" --quiet
 
-# _REGION, _REPOSITORY and _SERVICE come from the trigger in infra/main.tf
+# The other _VARIABLES come from the trigger in infra/main.tf
 substitutions:
   # The build ID keeps tags unique, so a commit can be built again
   _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_SERVICE}:${SHORT_SHA}-${BUILD_ID}
