@@ -25,3 +25,25 @@ variable "github_repository" {
     error_message = "Use projects/PROJECT/locations/REGION/connections/CONNECTION/repositories/REPOSITORY."
   }
 }
+
+variable "billing_account_id" {
+  description = "Billing account for the budget alert. Leave null to skip the budget."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.billing_account_id == null || can(regex("^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$", var.billing_account_id))
+    error_message = "Use the format XXXXXX-XXXXXX-XXXXXX."
+  }
+}
+
+variable "monthly_budget" {
+  description = "Monthly budget for this project, in whole units of the billing account's currency"
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.monthly_budget >= 1 && floor(var.monthly_budget) == var.monthly_budget
+    error_message = "Use a whole number of 1 or more."
+  }
+}

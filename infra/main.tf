@@ -14,10 +14,19 @@ provider "google" {
   region  = var.region
 }
 
+# The budget API only accepts your own login with these two extra settings
+provider "google" {
+  alias                 = "billing"
+  project               = var.project_id
+  billing_project       = var.project_id
+  user_project_override = true
+}
+
 # --- Google APIs ---
 resource "google_project_service" "apis" {
   for_each = toset([
     "artifactregistry.googleapis.com",
+    "billingbudgets.googleapis.com",
     "binaryauthorization.googleapis.com",
     "cloudbuild.googleapis.com",
     "cloudkms.googleapis.com",
@@ -317,6 +326,43 @@ resource "google_cloudbuild_trigger" "main" {
     google_project_iam_member.build_logs,
     google_service_account_iam_member.build_act_as_app,
   ]
+}
+
+# --- Budget alert ---
+data "google_project" "current" {
+  depends_on = [google_project_service.apis]
+}
+
+# Sends emails only. It does not stop spending
+resource "google_billing_budget" "monthly" {
+  count    = var.billing_account_id == null ? 0 : 1
+  provider = google.billing
+
+  billing_account = var.billing_account_id
+  display_name    = "commit2contain monthly budget"
+
+  # Only count this project, not the whole billing account
+  budget_filter {
+    projects = ["projects/${data.google_project.current.number}"]
+  }
+
+  # Uses the billing account's currency
+  amount {
+    specified_amount {
+      units = tostring(var.monthly_budget)
+    }
+  }
+
+  # Email at 50%, 90% and 100% of the budget
+  threshold_rules {
+    threshold_percent = 0.5
+  }
+  threshold_rules {
+    threshold_percent = 0.9
+  }
+  threshold_rules {
+    threshold_percent = 1.0
+  }
 }
 
 # --- Outputs ---

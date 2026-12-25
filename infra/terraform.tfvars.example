@@ -5,3 +5,7 @@ allow_public_access = false
 
 # Set this after connecting GitHub in the Cloud Build console (2nd gen).
 # github_repository = "projects/your-project-id/locations/us-central1/connections/your-connection/repositories/your-repository"
+
+# Email alert when this project's monthly cost gets close to the budget.
+# billing_account_id = "000000-000000-000000"
+# monthly_budget     = 50
