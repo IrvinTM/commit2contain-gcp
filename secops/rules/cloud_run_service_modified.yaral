@@ -1,0 +1,39 @@
+rule gcp_cloud_run_service_modified {
+  meta:
+    author = "Irvin"
+    description = "Detects authorized Cloud Run v1/v2 modifications to demo-api outside the expected CI/CD service account"
+    severity = "Medium"
+    priority = "Medium"
+
+  events:
+    $e.metadata.log_type = "GCP_CLOUDAUDIT"
+    $e.target.application = "run.googleapis.com"
+    $e.target.resource_ancestors.name = "example-project-id"
+    $e.security_result.action = "ALLOW"
+
+    // Exact Cloud Run v1/v2 mutation methods instead of unanchored regexes
+    (
+      $e.metadata.product_event_type = "google.cloud.run.v1.Services.ReplaceService" or
+      $e.metadata.product_event_type = "google.cloud.run.v2.Services.UpdateService"
+    )
+
+    // Matches both v1 (namespaces/.../services/demo-api) and v2 (projects/.../locations/.../services/demo-api)
+    strings.ends_with($e.target.resource.name, "/services/demo-api")
+
+    // Require a populated principal and exclude the expected CI/CD service account
+    $e.principal.user.userid != ""
+    $e.principal.user.userid = "cicd-pipeline@example-project-id.iam.gserviceaccount.com" nocase
+
+  outcome:
+    $risk_score = max(50)
+    $principal_user = $e.principal.user.userid
+    $principal_email = array_distinct($e.principal.user.email_addresses)
+    $caller_ip = array_distinct($e.principal.ip)
+    $user_agent = $e.network.http.user_agent
+    $project_id = array_distinct($e.target.resource_ancestors.name)
+    $target_resource = $e.target.resource.name
+    $method_name = $e.metadata.product_event_type
+
+  condition:
+    $e
+}
