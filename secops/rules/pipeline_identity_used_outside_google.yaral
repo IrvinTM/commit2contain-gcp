@@ -1,0 +1,32 @@
+rule gcp_pipeline_identity_used_outside_google {
+  meta:
+    author = "Irvin"
+    description = "The CI/CD service account was used from outside Google's network, so its token may be stolen"
+    severity = "High"
+    priority = "High"
+    mitre_attack_tactic = "Defense Evasion"
+    mitre_attack_technique_id = "T1078.004"
+    reference = "Inspired by the Trivy supply chain attack, March 2026"
+
+  events:
+    $e.metadata.log_type = "GCP_CLOUDAUDIT"
+    $e.principal.user.userid = "cicd-pipeline@example-project-id.iam.gserviceaccount.com" nocase
+
+    // Cloud Build runs on Google's network ("Google LLC"). This call did not
+    $e.principal.ip_geo_artifact.network.organization_name != ""
+    $e.principal.ip_geo_artifact.network.organization_name != /google/ nocase
+
+  outcome:
+    $risk_score = max(85)
+    $principal_user = $e.principal.user.userid
+    $caller_ip = array_distinct($e.principal.ip)
+    $caller_network = array_distinct($e.principal.ip_geo_artifact.network.organization_name)
+    $caller_country = array_distinct($e.principal.ip_geo_artifact.location.country_or_region)
+    $user_agent = $e.network.http.user_agent
+    $method_name = $e.metadata.product_event_type
+    $target_resource = $e.target.resource.name
+    $result = array_distinct($e.security_result.action)
+
+  condition:
+    $e
+}
