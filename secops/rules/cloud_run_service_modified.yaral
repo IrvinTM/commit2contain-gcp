@@ -22,7 +22,10 @@ rule gcp_cloud_run_service_modified {
 
     // Require a populated principal and exclude the expected CI/CD service account
     $e.principal.user.userid != ""
-    $e.principal.user.userid = "cicd-pipeline@example-project-id.iam.gserviceaccount.com" nocase
+    $e.principal.user.userid != "cicd-pipeline@example-project-id.iam.gserviceaccount.com" nocase
+
+    // Exclude the playbook too, or isolating the service would trigger this rule again
+    $e.principal.user.userid != "soar-responder@example-project-id.iam.gserviceaccount.com" nocase
 
   outcome:
     $risk_score = max(50)
