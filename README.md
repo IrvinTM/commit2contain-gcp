@@ -1,6 +1,6 @@
 # commit2contain-gcp
 
-I built this project to follow a change on Google Cloud from commit to incident
+Following a change on Google Cloud from commit to incident
 response. Only images that were scanned and signed can run, and changes that
 bypass the pipeline are detected in Google SecOps.
 
