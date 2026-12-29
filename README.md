@@ -20,7 +20,7 @@ flowchart TD
   end
   G --> I[Audit logs]
   H --> I
-  I --> J
+  I --> Respond
 ```
 
 ## How I built it
