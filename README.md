@@ -16,7 +16,7 @@ flowchart TD
   F -->|Yes| G[Cloud Run]
   F -->|No| H[Refused]
   subgraph Respond["Detect: Google SecOps"]
-    J[Two detection rules] --> K[Playbook design]
+    J[Two detection rules] --> K[Response playbook]
   end
   G --> I[Audit logs]
   H --> I
