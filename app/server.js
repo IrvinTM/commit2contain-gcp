@@ -35,5 +35,3 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Cloud Run sends SIGTERM before it stops an instance
   process.on("SIGTERM", () => server.close(() => process.exit(0)));
 }
-
-//testing another commit

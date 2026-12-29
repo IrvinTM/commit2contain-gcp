@@ -51,7 +51,7 @@ resource "google_artifact_registry_repository" "images" {
   location      = var.region
   format        = "DOCKER"
 
-  # Inmutable tags
+  # Immutable tags
   docker_config {
     immutable_tags = true
   }

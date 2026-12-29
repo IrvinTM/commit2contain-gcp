@@ -14,7 +14,7 @@ rule gcp_pipeline_identity_used_outside_google {
 
     // Cloud Build runs on Google's network ("Google LLC"). This call did not
     $e.principal.ip_geo_artifact.network.organization_name != ""
-    $e.principal.ip_geo_artifact.network.organization_name != /google/ nocase
+    $e.principal.ip_geo_artifact.network.organization_name != /google llc/ nocase
 
   outcome:
     $risk_score = max(85)

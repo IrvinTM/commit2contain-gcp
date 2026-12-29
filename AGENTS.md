@@ -27,5 +27,4 @@ DevSecOps demo on GCP: commit → scan → sign → deploy → detect → contai
 
 ## Ask first
 - `terraform apply` or `destroy`, any deploy, any IAM change
-- Running `scripts/attack-sim.sh`
 - Anything that touches the SecOps tenant

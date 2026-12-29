@@ -2,16 +2,16 @@
 
 Two rules watch Cloud Run, and one playbook contains the problem.
 
-> The playbook is a design and has not been tested end to end yet.
-
 ## Detections
 
 | Rule | What it catches | Severity |
 |---|---|---|
-| [Service modified](../secops/rules/cloud_run_service_modified.yaral) | Someone other than the pipeline changed `demo-api` | Medium |
-| [Pipeline used outside Google](../secops/rules/pipeline_identity_used_outside_google.yaral) | The pipeline's account may be stolen | High |
+| [Service modified](../rules/cloud_run_service_modified.yaral) | Someone other than the pipeline changed `demo-api` | Medium |
+| [Pipeline used outside Google](../rules/pipeline_identity_used_outside_google.yaral) | The pipeline's account may be stolen | High |
 
-The second rule is inspired by the Trivy supply chain attack of March 2026,
+The second rule is inspired by the
+[Trivy supply chain attack](https://www.microsoft.com/en-us/security/blog/2026/03/24/detecting-investigating-defending-against-trivy-supply-chain-compromise/)
+of March 2026,
 where an infected scanner stole cloud credentials from CI pipelines.
 
 ## Playbook

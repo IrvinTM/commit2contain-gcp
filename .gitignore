@@ -1,7 +1,6 @@
 # Secrets and credentials
 .env
 .env.*
-!.env.example
 *key*.json
 *.pem
 
@@ -9,6 +8,7 @@
 *.tfvars
 *.tfvars.json
 *.tfstate*
+*tfplan*
 .terraform/
 
 # Python
